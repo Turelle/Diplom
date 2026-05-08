@@ -1,13 +1,242 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
-  provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// 1. Справочник категорий
+model Category {
+  id      Int      @id @default(autoincrement())
+  name    String   @unique // Например: "Програмування", "Дизайн"
+  courses Course[]
+}
+
+// 2. Справочник сложности
+model Difficulty {
+  id      Int      @id @default(autoincrement())
+  level   String   @unique // Например: "Новачок", "Спеціаліст", "Майстер"
+  courses Course[]
+}
+
+// 3. Таблица пользователей (Студенты)
+model User {
+  id         Int      @id @default(autoincrement())
+  email      String   @unique
+  first_name String
+  last_name  String
+  password   String
+  xp         Int      @default(0)
+  level      Int      @default(1)
+  created_at DateTime @default(now())
+
+  profile      Profile?
+  enrollments  Enrollment[]
+  achievements UserAchievement[]
+  quests       UserQuest[]
+  posts        Post[]
+
+  sent_requests     FriendRequest[]        @relation("SentRequests")
+  received_requests FriendRequest[]        @relation("ReceivedRequests")
+  friendships1      Friendship[]           @relation("Friendships1")
+  friendships2      Friendship[]           @relation("Friendships2")
+  created_groups    CommunityGroup[]
+  group_memberships CommunityGroupMember[]
+}
+
+model Profile {
+  id          Int     @id @default(autoincrement())
+  bio         String? // О себе
+  avatar_url  String? // Ссылка на фото
+  github_link String? // Ссылки для портфолио
+  linkedin    String?
+  country     String?
+  visibility  String  @default("public") // "public", "friends", "private"
+
+  user_id Int  @unique
+  user    User @relation(fields: [user_id], references: [id])
+}
+
+// 4. Таблица преподавателей
+model Teacher {
+  id             Int      @id @default(autoincrement())
+  first_name     String
+  last_name      String
+  email          String   @unique
+  password       String
+  specialization String?
+  bio            String?
+  is_approved    Boolean  @default(false) // Верифікація через Llama 3
+  created_at     DateTime @default(now())
+
+  courses Course[]
+}
+
+// 5. Таблица курсов
+model Course {
+  id           Int      @id @default(autoincrement())
+  title        String
+  description  String?
+  is_published Boolean  @default(false) // Флаг: опубликован ли курс
+  created_at   DateTime @default(now())
+
+  teacher_id Int
+  teacher    Teacher @relation(fields: [teacher_id], references: [id])
+
+  category_id   Int
+  category      Category   @relation(fields: [category_id], references: [id])
+  difficulty_id Int
+  difficulty    Difficulty @relation(fields: [difficulty_id], references: [id])
+
+  enrollments  Enrollment[]
+  quests       Quest[]
+  achievements Achievement[]
+}
+
+// 6. Связь Студент + Курс (счетчик времени)
+model Enrollment {
+  id            Int      @id @default(autoincrement())
+  user_id       Int
+  course_id     Int
+  total_minutes Int      @default(0) // Тот самый важный счетчик
+  enrolled_at   DateTime @default(now())
+
+  user   User   @relation(fields: [user_id], references: [id])
+  course Course @relation(fields: [course_id], references: [id])
+
+  @@unique([user_id, course_id])
+}
+
+// 7. Квесты внутри курса
+model Quest {
+  id          Int     @id @default(autoincrement())
+  title       String
+  description String? // Описание задания
+  xp_reward   Int
+  order       Int     @default(0) // Порядок квеста в курсе
+  course_id   Int
+  course      Course  @relation(fields: [course_id], references: [id])
+
+  users UserQuest[]
+}
+
+// 8. Кто какой квест выполнил (нужно для начисления XP)
+model UserQuest {
+  id           Int      @id @default(autoincrement())
+  user_id      Int
+  quest_id     Int
+  completed_at DateTime @default(now())
+
+  user  User  @relation(fields: [user_id], references: [id])
+  quest Quest @relation(fields: [quest_id], references: [id])
+
+  // Один пользователь не может выполнить квест дважды
+  @@unique([user_id, quest_id])
+}
+
+// 9. Справочник достижений (Ачивки)
+model Achievement {
+  id          Int     @id @default(autoincrement())
+  name        String
+  description String
+  icon        String? // Ссылка на иконку ачивки
+
+  // Если null — ачивка глобальная, если заполнено — привязана к курсу
+  course_id Int?
+  course    Course? @relation(fields: [course_id], references: [id])
+
+  users UserAchievement[]
+}
+
+// 10. Кто какую ачивку получил
+model UserAchievement {
+  id             Int      @id @default(autoincrement())
+  user_id        Int
+  achievement_id Int
+  earned_at      DateTime @default(now())
+
+  user        User        @relation(fields: [user_id], references: [id])
+  achievement Achievement @relation(fields: [achievement_id], references: [id])
+
+  // Нельзя выдать одну ачивку пользователю два раза
+  @@unique([user_id, achievement_id])
+}
+
+// 11. Пости в спільноті
+model Post {
+  id         Int      @id @default(autoincrement())
+  content    String
+  media_url  String? // Новое поле: фото или GIF
+  created_at DateTime @default(now())
+
+  user_id Int
+  user    User @relation(fields: [user_id], references: [id])
+
+  group_id Int?
+  group    CommunityGroup? @relation(fields: [group_id], references: [id], onDelete: Cascade)
+}
+
+// 12. Вайтліст дозволених викладачів (перевіряється при реєстрації)
+model AllowedTeacher {
+  id         Int      @id @default(autoincrement())
+  email      String   @unique // Email викладача якому дозволена реєстрація
+  full_name  String? // Необов'язково — ПІБ для зручності адміна
+  notes      String? // Нотатки адміна (кафедра, курс тощо)
+  created_at DateTime @default(now())
+}
+
+// 13. Система друзів: Заявки
+model FriendRequest {
+  id          Int      @id @default(autoincrement())
+  sender_id   Int
+  receiver_id Int
+  status      String   @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  created_at  DateTime @default(now())
+
+  sender   User @relation("SentRequests", fields: [sender_id], references: [id])
+  receiver User @relation("ReceivedRequests", fields: [receiver_id], references: [id])
+
+  @@unique([sender_id, receiver_id])
+}
+
+// 14. Система друзів: Підтверджені друзі
+model Friendship {
+  id         Int      @id @default(autoincrement())
+  user1_id   Int
+  user2_id   Int
+  created_at DateTime @default(now())
+
+  user1 User @relation("Friendships1", fields: [user1_id], references: [id])
+  user2 User @relation("Friendships2", fields: [user2_id], references: [id])
+
+  @@unique([user1_id, user2_id])
+}
+
+// 15. Спільнота: Групи
+model CommunityGroup {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+  creator_id  Int
+  created_at  DateTime @default(now())
+
+  creator User                   @relation(fields: [creator_id], references: [id])
+  members CommunityGroupMember[]
+  posts   Post[]
+}
+
+// 16. Спільнота: Учасники груп
+model CommunityGroupMember {
+  group_id  Int
+  user_id   Int
+  joined_at DateTime @default(now())
+
+  group CommunityGroup @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  user  User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([group_id, user_id])
 }
