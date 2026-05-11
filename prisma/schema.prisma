@@ -39,6 +39,8 @@ model User {
   achievements UserAchievement[]
   quests       UserQuest[]
   posts        Post[]
+  comments     Comment[]
+  quest_comments QuestComment[]
 
   sent_requests     FriendRequest[]        @relation("SentRequests")
   received_requests FriendRequest[]        @relation("ReceivedRequests")
@@ -46,6 +48,9 @@ model User {
   friendships2      Friendship[]           @relation("Friendships2")
   created_groups    CommunityGroup[]
   group_memberships CommunityGroupMember[]
+
+  sent_messages     Message[] @relation("SentMessages")
+  received_messages Message[] @relation("ReceivedMessages")
 }
 
 model Profile {
@@ -70,7 +75,7 @@ model Teacher {
   password       String
   specialization String?
   bio            String?
-  is_approved    Boolean  @default(false) // Верифікація через Llama 3
+  is_approved    Boolean  @default(false)
   created_at     DateTime @default(now())
 
   courses Course[]
@@ -81,7 +86,7 @@ model Course {
   id           Int      @id @default(autoincrement())
   title        String
   description  String?
-  is_published Boolean  @default(false) // Флаг: опубликован ли курс
+  is_published Boolean  @default(false)
   created_at   DateTime @default(now())
 
   teacher_id Int
@@ -102,7 +107,7 @@ model Enrollment {
   id            Int      @id @default(autoincrement())
   user_id       Int
   course_id     Int
-  total_minutes Int      @default(0) // Тот самый важный счетчик
+  total_minutes Int      @default(0)
   enrolled_at   DateTime @default(now())
 
   user   User   @relation(fields: [user_id], references: [id])
@@ -115,16 +120,18 @@ model Enrollment {
 model Quest {
   id          Int     @id @default(autoincrement())
   title       String
-  description String? // Описание задания
+  description String?
   xp_reward   Int
-  order       Int     @default(0) // Порядок квеста в курсе
+  order       Int     @default(0)
   course_id   Int
   course      Course  @relation(fields: [course_id], references: [id])
 
-  users UserQuest[]
+  users       UserQuest[]
+  quest_comments QuestComment[]
+  attachments    QuestAttachment[]
 }
 
-// 8. Кто какой квест выполнил (нужно для начисления XP)
+// 8. Кто какой квест выполнил
 model UserQuest {
   id           Int      @id @default(autoincrement())
   user_id      Int
@@ -134,7 +141,6 @@ model UserQuest {
   user  User  @relation(fields: [user_id], references: [id])
   quest Quest @relation(fields: [quest_id], references: [id])
 
-  // Один пользователь не может выполнить квест дважды
   @@unique([user_id, quest_id])
 }
 
@@ -143,9 +149,8 @@ model Achievement {
   id          Int     @id @default(autoincrement())
   name        String
   description String
-  icon        String? // Ссылка на иконку ачивки
+  icon        String?
 
-  // Если null — ачивка глобальная, если заполнено — привязана к курсу
   course_id Int?
   course    Course? @relation(fields: [course_id], references: [id])
 
@@ -162,7 +167,6 @@ model UserAchievement {
   user        User        @relation(fields: [user_id], references: [id])
   achievement Achievement @relation(fields: [achievement_id], references: [id])
 
-  // Нельзя выдать одну ачивку пользователю два раза
   @@unique([user_id, achievement_id])
 }
 
@@ -170,22 +174,38 @@ model UserAchievement {
 model Post {
   id         Int      @id @default(autoincrement())
   content    String
-  media_url  String? // Новое поле: фото или GIF
+  media_url  String?
   created_at DateTime @default(now())
+  is_edited  Boolean  @default(false)
 
   user_id Int
   user    User @relation(fields: [user_id], references: [id])
 
   group_id Int?
   group    CommunityGroup? @relation(fields: [group_id], references: [id], onDelete: Cascade)
+
+  comments Comment[]
 }
 
-// 12. Вайтліст дозволених викладачів (перевіряється при реєстрації)
+// 11.5 Коментарі до постів
+model Comment {
+  id         Int      @id @default(autoincrement())
+  content    String
+  created_at DateTime @default(now())
+
+  user_id Int
+  post_id Int
+
+  user User @relation(fields: [user_id], references: [id])
+  post Post @relation(fields: [post_id], references: [id], onDelete: Cascade)
+}
+
+// 12. Вайтліст дозволених викладачів
 model AllowedTeacher {
   id         Int      @id @default(autoincrement())
-  email      String   @unique // Email викладача якому дозволена реєстрація
-  full_name  String? // Необов'язково — ПІБ для зручності адміна
-  notes      String? // Нотатки адміна (кафедра, курс тощо)
+  email      String   @unique
+  full_name  String?
+  notes      String?
   created_at DateTime @default(now())
 }
 
@@ -221,6 +241,7 @@ model CommunityGroup {
   id          Int      @id @default(autoincrement())
   name        String
   description String?
+  avatar_url  String? // Аватарка групи
   creator_id  Int
   created_at  DateTime @default(now())
 
@@ -239,4 +260,44 @@ model CommunityGroupMember {
   user  User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@id([group_id, user_id])
+}
+
+// 17. Приватні повідомлення (Чати між друзями)
+model Message {
+  id          Int      @id @default(autoincrement())
+  content     String
+  created_at  DateTime @default(now())
+  is_read     Boolean  @default(false)
+
+  sender_id   Int
+  receiver_id Int
+
+  sender   User @relation("SentMessages", fields: [sender_id], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiver_id], references: [id])
+}
+
+// 18. Коментарі до квестів
+model QuestComment {
+  id         Int      @id @default(autoincrement())
+  content    String
+  created_at DateTime @default(now())
+
+  user_id  Int
+  quest_id Int
+
+  user  User  @relation(fields: [user_id], references: [id])
+  quest Quest @relation(fields: [quest_id], references: [id], onDelete: Cascade)
+}
+
+// 19. Вкладені файли до квестів
+model QuestAttachment {
+  id         Int      @id @default(autoincrement())
+  file_url   String
+  file_name  String
+  created_at DateTime @default(now())
+
+  user_id  Int
+  quest_id Int
+
+  quest Quest @relation(fields: [quest_id], references: [id], onDelete: Cascade)
 }

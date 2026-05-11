@@ -4,7 +4,9 @@ import { prisma } from "@/app/lib/prisma";
 import Navbar from "@/app/components/Navbar";
 import TeacherNavbar from "@/app/components/TeacherNavbar";
 import CreatePostForm from "@/app/community/CreatePostForm";
+import CommunityFeed from "@/app/community/CommunityFeed";
 import JoinGroupButton from "./JoinGroupButton";
+import EditGroupForm from "./EditGroupForm";
 import Link from "next/link";
 
 export default async function GroupPage(props: { params: Promise<{ id: string }> }) {
@@ -53,9 +55,12 @@ export default async function GroupPage(props: { params: Promise<{ id: string }>
     where: { group_id: groupId },
     orderBy: { created_at: "desc" },
     include: {
-      user: { select: { first_name: true, last_name: true, level: true } }
+      user: { select: { id: true, first_name: true, last_name: true, level: true, profile: { select: { avatar_url: true } } } },
+      _count: { select: { comments: true } }
     }
   });
+
+  const isCreator = studentUserId === group.creator_id;
 
   return (
     <div className="min-h-screen bg-gray-900 text-white">
@@ -72,15 +77,34 @@ export default async function GroupPage(props: { params: Promise<{ id: string }>
         <div className="bg-gray-800 border border-gray-700 rounded-2xl p-8 space-y-4 relative overflow-hidden">
           <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 to-purple-600"></div>
           
-          <div className="flex items-start justify-between">
-            <div>
-              <h1 className="text-3xl font-extrabold">{group.name}</h1>
-              <p className="text-gray-400 mt-2 max-w-xl">{group.description}</p>
+          <div className="flex items-start justify-between gap-6">
+            <div className="flex items-start gap-6">
+              <div className="w-24 h-24 rounded-2xl bg-gray-700 flex items-center justify-center text-4xl overflow-hidden flex-shrink-0 shadow-lg">
+                {group.avatar_url ? (
+                  <img src={group.avatar_url} alt="Group" className="w-full h-full object-cover" />
+                ) : (
+                  "👥"
+                )}
+              </div>
+              <div>
+                <h1 className="text-3xl font-extrabold">{group.name}</h1>
+                <p className="text-gray-400 mt-2 max-w-xl">{group.description}</p>
+              </div>
             </div>
-            {!isMember && <JoinGroupButton groupId={groupId} />}
+            <div className="flex flex-col items-end gap-2">
+              {!isMember && <JoinGroupButton groupId={groupId} />}
+              {isCreator && (
+                <EditGroupForm
+                  groupId={groupId}
+                  initialName={group.name}
+                  initialDesc={group.description || ""}
+                  initialAvatar={group.avatar_url}
+                />
+              )}
+            </div>
           </div>
           
-          <div className="flex gap-6 text-sm text-gray-500 pt-2 border-t border-gray-700 mt-4">
+          <div className="flex gap-6 text-sm text-gray-500 pt-4 border-t border-gray-700 mt-4">
             <span>👥 {group._count.members} учасників</span>
             <span>Створив(ла): {group.creator.first_name} {group.creator.last_name}</span>
           </div>
@@ -90,44 +114,10 @@ export default async function GroupPage(props: { params: Promise<{ id: string }>
         {isMember ? (
           <div className="space-y-6">
             <CreatePostForm userName={userName} groupId={groupId} />
-            
-            <div className="space-y-4">
-              {posts.length === 0 ? (
-                <div className="text-center py-12 text-gray-600">
-                  <p className="text-4xl mb-3">📭</p>
-                  <p>В цій групі ще немає постів.</p>
-                </div>
-              ) : (
-                posts.map((post) => {
-                  const initials = `${post.user.first_name[0]}${post.user.last_name[0]}`.toUpperCase();
-                  return (
-                    <div key={post.id} className="bg-gray-800 rounded-2xl border border-gray-700 p-5 space-y-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-sm font-bold flex-shrink-0">
-                          {initials}
-                        </div>
-                        <div>
-                          <p className="font-semibold text-sm">
-                            {post.user.first_name} {post.user.last_name}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            LVL {post.user.level} · {new Date(post.created_at).toLocaleDateString("uk-UA")}
-                          </p>
-                        </div>
-                      </div>
-                      <p className="text-gray-200 text-sm leading-relaxed whitespace-pre-wrap">
-                        {post.content}
-                      </p>
-                      {post.media_url && (
-                        <div className="mt-3 rounded-xl overflow-hidden border border-gray-700">
-                          <img src={post.media_url} alt="Group attachment" className="w-full max-h-96 object-cover" />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
+            <CommunityFeed
+              initialPosts={posts.map(p => ({ ...p, created_at: p.created_at.toISOString() }))}
+              currentUserId={studentUserId || 0}
+            />
           </div>
         ) : (
           <div className="bg-gray-800 border border-gray-700 rounded-2xl p-16 text-center text-gray-500">

@@ -228,7 +228,7 @@ export default async function DashboardPage() {
           {/* Друзі */}
           <div className="bg-[#121a25]/80 rounded p-4 border border-[#2a475e]/50">
             <h3 className="text-white text-sm uppercase tracking-wide mb-3 border-b border-[#2a475e] pb-1 flex justify-between">
-              <span>Друзі</span>
+              <Link href="/friends" className="hover:text-[#66c0f4] transition-colors">Друзі</Link>
               <span className="text-[#8f98a0]">{friendsList.length}</span>
             </h3>
             {friendsList.length === 0 ? (
@@ -236,7 +236,7 @@ export default async function DashboardPage() {
             ) : (
               <div className="grid grid-cols-4 gap-2">
                 {friendsList.slice(0, 8).map((friend) => (
-                  <Link key={friend.id} href={`/friends`} className="group" title={`${friend.first_name} ${friend.last_name}`}>
+                  <Link key={friend.id} href={`/profile/${friend.id}`} className="group" title={`${friend.first_name} ${friend.last_name}`}>
                     <div className="w-12 h-12 bg-[#1b2838] border-2 border-[#4c6b8c] rounded overflow-hidden group-hover:border-[#66c0f4] transition-colors">
                       {friend.profile?.avatar_url ? (
                         <img src={friend.profile.avatar_url} alt="Avatar" className="w-full h-full object-cover" />

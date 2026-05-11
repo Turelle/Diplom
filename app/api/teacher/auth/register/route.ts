@@ -46,8 +46,6 @@ export async function POST(req: Request) {
     }
 
     // 3. Email є у вайтліcті → автоматично схвалюємо
-    // В майбутньому: Llama 3 буде використовуватись для генерації ачівок
-    // та модерації спільноти, але НЕ для верифікації (вайтліcт достатній)
     const hashedPassword = await bcrypt.hash(password, 10);
 
     await prisma.teacher.create({

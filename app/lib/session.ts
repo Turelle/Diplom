@@ -16,7 +16,6 @@ export async function getTeacherSession() {
   if (!token) return null;
   const payload = await verifyToken(token);
   if (!payload) return null;
-  // Приймаємо і токени з role="teacher" і без (старіші)
   return payload;
 }
 
@@ -29,22 +28,15 @@ export async function getAnySession(): Promise<{ id: number; role: "student" | "
   const teacherToken = cookieStore.get("teacher_token")?.value;
   if (teacherToken) {
     const payload = await verifyToken(teacherToken);
-    if (payload) {
-      console.log("[getAnySession] Found teacher_token, id:", payload.id);
-      return { id: payload.id, role: "teacher" };
-    }
+    if (payload) return { id: payload.id, role: "teacher" };
   }
 
   // Потім студентський токен
   const studentToken = cookieStore.get("token")?.value;
   if (studentToken) {
     const payload = await verifyToken(studentToken);
-    if (payload) {
-      console.log("[getAnySession] Found student token, id:", payload.id);
-      return { id: payload.id, role: "student" };
-    }
+    if (payload) return { id: payload.id, role: "student" };
   }
 
-  console.log("[getAnySession] No valid session found");
   return null;
 }

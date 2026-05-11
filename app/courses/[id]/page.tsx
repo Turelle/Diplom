@@ -201,7 +201,12 @@ export default async function CoursePage({ params }: Props) {
 
                     <div className="flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold">{quest.title}</p>
+                        <Link
+                          href={`/courses/${courseId}/quests/${quest.id}`}
+                          className="font-semibold hover:text-blue-400 transition-colors"
+                        >
+                          {quest.title}
+                        </Link>
                         <span className="text-xs font-semibold text-purple-400 bg-purple-400/10 px-2 py-1 rounded-full whitespace-nowrap">
                           +{quest.xp_reward} XP
                         </span>

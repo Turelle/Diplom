@@ -8,6 +8,7 @@ type Friend = {
   last_name: string;
   level: number;
   xp: number;
+  profile?: { avatar_url: string | null } | null;
 };
 
 type FriendRequest = {
@@ -179,11 +180,15 @@ export default function FriendsTabs() {
                 friends.map((f) => (
                   <div key={f.id} className="bg-gray-900 border border-gray-700 rounded-2xl p-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-sm font-bold">
-                        {f.first_name[0]}{f.last_name[0]}
-                      </div>
+                      <a href={`/profile/${f.id}`} className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-sm font-bold hover:ring-2 hover:ring-blue-400 transition-all overflow-hidden flex-shrink-0">
+                        {(f as any).profile?.avatar_url ? (
+                          <img src={(f as any).profile.avatar_url} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <>{f.first_name[0]}{f.last_name[0]}</>
+                        )}
+                      </a>
                       <div>
-                        <p className="font-semibold">{f.first_name} {f.last_name}</p>
+                        <a href={`/profile/${f.id}`} className="font-semibold hover:text-blue-400 transition-colors">{f.first_name} {f.last_name}</a>
                         <p className="text-xs text-gray-500">LVL {f.level} · {f.xp} XP</p>
                       </div>
                     </div>
@@ -286,11 +291,15 @@ export default function FriendsTabs() {
                       className="bg-gray-900 border border-gray-700 rounded-2xl p-4 flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-sm font-bold">
-                          {u.first_name[0]}{u.last_name[0]}
-                        </div>
+                        <a href={`/profile/${u.id}`} className="w-11 h-11 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-sm font-bold overflow-hidden hover:ring-2 hover:ring-blue-400 transition-all flex-shrink-0">
+                          {u.profile?.avatar_url ? (
+                            <img src={u.profile.avatar_url} alt="" className="w-full h-full object-cover" />
+                          ) : (
+                            <>{u.first_name[0]}{u.last_name[0]}</>
+                          )}
+                        </a>
                         <div>
-                          <p className="font-semibold">{u.first_name} {u.last_name}</p>
+                          <a href={`/profile/${u.id}`} className="font-semibold hover:text-blue-400 transition-colors">{u.first_name} {u.last_name}</a>
                           <p className="text-xs text-gray-500">LVL {u.level} · {u.xp} XP</p>
                         </div>
                       </div>

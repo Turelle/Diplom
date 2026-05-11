@@ -2,12 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { verifyToken } from "./app/lib/auth";
 
-// Список путей которые требуют авторизации
-const protectedRoutes = ["/dashboard", "/home", "/profile", "/community", "/chat", "/friends", "/settings", "/courses/create"];
+// Список маршрутів що потребують авторизації
+const protectedRoutes = ["/dashboard", "/home", "/community", "/chat", "/friends", "/settings", "/courses/create", "/achievements"];
 const teacherRoutes = ["/teacher/home", "/teacher/courses", "/teacher/groups", "/teacher/profile", "/teacher/settings"];
 
 
-export async function proxy(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const token = request.cookies.get("token")?.value;
   const pathname = request.nextUrl.pathname;
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-// Гостевая страница — видна только незалогиненным пользователям
-// Залогиненных перекидывает на /dashboard (proxy.ts)
+// Гостева сторінка — видна тільки незалогіненим користувачам
+// Залогінених перекидає на /home (middleware.ts)
 export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-gray-900 text-white p-24">
